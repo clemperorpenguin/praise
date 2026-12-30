@@ -1,0 +1,43 @@
+#!/bin/sh
+# usage: praise-say <exit code> | praise-say empty
+dir="${XDG_CONFIG_HOME:-$HOME/.config}/praise"
+praise_term=human
+praise_pronouns=they/them/their
+[ -r "$dir/config" ] && . "$dir/config"
+
+case $1 in
+    empty) kind=empty ;;
+    0)     kind=success ;;
+    *)     kind=fail ;;
+esac
+
+defaults() {
+    case $kind in
+        empty) echo "no command? still a good {term}." ;;
+        success) cat <<'END'
+good {term}.
+{they} did it. {they} actually did it.
+exit 0. {their} best work yet.
+END
+        ;;
+        fail) cat <<'END'
+exit {code}. still a good {term}.
+exit {code}. it was probably DNS.
+END
+        ;;
+    esac
+}
+
+{ cat "$dir/$kind" 2>/dev/null || defaults; } |
+awk -v term="$praise_term" -v sets="$praise_pronouns" -v code="$1" '
+    BEGIN { srand(); n = split(sets, s, " "); split(s[int(rand()*n)+1], p, "/") }
+    NF { line[++c] = $0 }
+    END {
+        out = line[int(rand()*c)+1]
+        gsub(/[{]term[}]/, term, out)
+        gsub(/[{]code[}]/, code, out)
+        gsub(/[{]they[}]/, p[1], out)
+        gsub(/[{]them[}]/, p[2], out)
+        gsub(/[{]their[}]/, p[3], out)
+        print out
+    }' >&2
